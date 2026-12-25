@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقدیرنامه‌های من</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Tahoma,Vazirmatn,sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;padding:16px;color:#1f2937}
+  .card{background:#fff;max-width:620px;margin:20px auto;border-radius:18px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+  h1{font-size:18px;margin:0 0 8px;color:#1e3a8a}
+  .sub{font-size:13px;color:#555;margin-bottom:14px;line-height:1.8}
+  input{width:100%;padding:12px;border:2px solid #e5e7eb;border-radius:12px;font-size:15px}
+  .btn{width:100%;margin-top:12px;padding:12px;border:none;border-radius:12px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+  .btn:disabled{opacity:.6}
+  .msg{margin-top:12px;padding:12px;border-radius:12px;font-size:14px;text-align:center;font-weight:700;line-height:1.8;display:none}
+  .ok{background:#d1fae5;color:#065f46;display:block!important}
+  .err{background:#fee2e2;color:#991b1b;display:block!important}
+  .award{border:2px solid #e5e7eb;border-radius:14px;padding:12px;margin-top:14px}
+  .award h3{margin:0 0 4px;font-size:15px;color:#1e3a8a}
+  .award .meta{font-size:12px;color:#555;margin-bottom:8px}
+  .award img{width:100%;border-radius:10px;border:1px solid #e5e7eb}
+  .dl{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:10px;background:#10b981;color:#fff;text-decoration:none;font-weight:700;font-size:13px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🏅 تقدیرنامه‌های من</h1>
+  <div class="sub">کد ملی خود را وارد کنید تا تقدیرنامه‌های شما نمایش داده شود.</div>
+  <input type="text" id="nid" inputmode="numeric" maxlength="10" placeholder="کد ملی (۱۰ رقم)">
+  <button class="btn" id="btn" onclick="load()">نمایش تقدیرنامه‌ها</button>
+  <div class="msg" id="msg"></div>
+  <div id="list"></div>
+</div>
+
+<script>
+const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbx1BnLw2mVpwmA8TlBFCgT3PDdu4HexRpv5F7NaXxAglnVA0oL91IBX9tQHwyZ2aK4pYQ/exec';
+
+function toEn(s){
+  return String(s||'').replace(/[\u06F0-\u06F9]/g,d=>String(d.charCodeAt(0)-0x06F0)).replace(/[\u0660-\u0669]/g,d=>String(d.charCodeAt(0)-0x0660));
+}
+function show(type, text){
+  const m=document.getElementById('msg'); m.className='msg '+type; m.textContent=text;
+}
+async function getJson(params){
+  const r = await fetch(WEBAPP_URL+'?'+new URLSearchParams(params).toString());
+  const t = await r.text();
+  return JSON.parse(t);
+}
+
+async function load(){
+  const nid = toEn(document.getElementById('nid').value).replace(/\D/g,'');
+  document.getElementById('list').innerHTML='';
+  if(!/^\d{8,10}$/.test(nid)){ show('err','کد ملی را درست وارد کنید'); return; }
+  const btn=document.getElementById('btn'); btn.disabled=true; btn.textContent='در حال دریافت...';
+  try{
+    const res = await getJson({action:'getAwards', nationalId: nid.padStart(10,'0')});
+    const list = res.data || [];
+    if(!list.length){ show('err','برای این کد ملی تقدیرنامه‌ای ثبت نشده است.'); }
+    else {
+      show('ok', 'تعداد تقدیرنامه: '+list.length);
+      for(const a of list){ await renderAward(a, nid.padStart(10,'0')); }
+    }
+  }catch(e){
+    show('err','خطا در دریافت اطلاعات. اتصال اینترنت را بررسی کنید.');
+  }
+  btn.disabled=false; btn.textContent='نمایش تقدیرنامه‌ها';
+}
+
+async function renderAward(a, nid){
+  const box=document.createElement('div');
+  box.className='award';
+  let inner='<h3>'+escapeHtml(a.title||'تقدیرنامه')+'</h3>'+
+    '<div class="meta">'+escapeHtml(a.subject||'')+(a.year?(' — سال '+escapeHtml(a.year)):'')+'</div>';
+  if(a.imageUrl){
+    const dl = a.fileId ? ('https://drive.google.com/uc?export=download&id='+encodeURIComponent(a.fileId)) : a.imageUrl;
+    inner+='<img src="'+escapeHtml(a.imageUrl)+'" alt="تقدیرنامه">'+
+      '<a class="dl" href="'+escapeHtml(dl)+'" target="_blank" rel="noopener">⬇️ دانلود تصویر</a>';
+  } else {
+    inner+='<div class="meta">تصویر این تقدیرنامه ثبت نشده است.</div>';
+  }
+  box.innerHTML=inner;
+  document.getElementById('list').appendChild(box);
+}
+
+function escapeHtml(t){
+  return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+</body>
+</html>
